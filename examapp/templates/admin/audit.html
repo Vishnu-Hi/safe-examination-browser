@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Audit log{% endblock %}
+{% block content %}<h1>Audit log</h1>
+{% if ok %}<div class="flash success">Integrity check passed: no entry has been changed or deleted.</div>
+{% else %}<div class="flash error">Integrity check FAILED at entry #{{ bad }}: the log was modified outside the application.</div>{% endif %}
+{% if suspicious %}<div class="card"><h2>⚠ Suspicious sign-in activity (last 24 h)</h2><table class="small"><tr><th>Username</th><th>IP</th><th>Failed / denied</th></tr>
+{% for s in suspicious %}<tr><td>{{ s.username }}</td><td>{{ s.ip_address }}</td><td>{{ s.n }}</td></tr>{% endfor %}</table></div>{% endif %}
+<table class="small"><tr><th>#</th><th>Time</th><th>User</th><th>Action</th><th>Target</th><th>Details</th><th>IP</th></tr>
+{% for r in rows %}<tr><td>{{ r.id }}</td><td class="nowrap">{{ r.created_at|dt }}</td><td>{{ r.username }}</td><td>{{ r.action }}</td><td>{{ r.target }}</td><td class="muted">{{ r.detail }}</td><td>{{ r.ip_address }}</td></tr>{% endfor %}</table>
+<p class="actions mt">{% if page > 1 %}<a class="btn small secondary" href="?page={{ page - 1 }}">Newer</a>{% endif %}{% if rows|length == 100 %}<a class="btn small secondary" href="?page={{ page + 1 }}">Older</a>{% endif %}</p>
+{% endblock %}

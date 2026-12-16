@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Results · {{ exam.title }}{% endblock %}
+{% block content %}{% include "admin/_examnav.html" %}
+<div class="actions"><h1 class="mb0">Results</h1><span class="spacer"></span>
+{% if g.admin.role == 'admin' %}<a class="btn" href="{{ url_for('admin.results_csv', exam_id=exam.id) }}">Download Excel / CSV</a>{% endif %}</div>
+<p class="muted small">Risk combines every incident by severity (low &lt; 20, medium &lt; 50, high ≥ 50). Risk is a pointer for review, not proof: open the candidate to see the evidence before deciding.</p>
+{% if pairs %}<div class="card"><h2>⚠ Possible answer sharing</h2>
+<p class="small">These candidates picked the <b>same wrong answers</b> on many questions. Identical correct answers are normal; identical wrong ones are the usual sign of collusion.</p>
+<table><tr><th>Candidate A</th><th>Candidate B</th><th>Same wrong answers</th></tr>
+{% for p in pairs %}<tr><td><a href="{{ url_for('admin.attempt_view', attempt_id=p.a) }}">{{ p.a_row.name }}</a></td><td><a href="{{ url_for('admin.attempt_view', attempt_id=p.b) }}">{{ p.b_row.name }}</a></td><td>{{ p.shared_wrong }}</td></tr>{% endfor %}</table></div>{% endif %}
+{% if rows %}
+<p class="small"><b>How to review a candidate:</b> click their name or the <b>HR review</b> button. You will see every answer, the photos, each violation with its time, and a box at the bottom to record your decision: Cleared, Flagged or Disqualified.</p>
+<table><tr><th>Candidate</th><th>Status</th><th>Score</th><th>Result</th><th>Violations</th><th>Risk</th><th>HR review</th><th>Time used</th></tr>
+{% for r in rows %}{% set pct = (100 * r.score / r.max_score) if (r.max_score and r.score is not none) else none %}
+<tr><td><a href="{{ url_for('admin.attempt_view', attempt_id=r.id) }}"><b>{{ r.name }}</b></a><div class="small muted">{{ r.email }}</div></td>
+<td>{% if not r.submitted_at %}<span class="pill info">In progress</span>{% elif r.needs_review %}<span class="pill warn">Needs marking</span>{% else %}<span class="pill">{{ {'candidate':'Submitted','timeout':'Time up','violations':'Auto-submitted','terminated':'Terminated'}[r.submit_reason] }}</span>{% endif %}</td>
+<td>{% if r.submitted_at %}{{ '%g' % r.score }} / {{ '%g' % r.max_score }}<div class="small muted">{{ r.score|pct(r.max_score) }}</div>{% else %}-{% endif %}</td>
+<td>{% if pct is not none and r.submitted_at and not r.needs_review %}{% if pct >= exam.pass_percent %}<span class="pill pass">Pass</span>{% else %}<span class="pill fail">Fail</span>{% endif %}{% else %}-{% endif %}</td>
+<td>{{ r.violations }}</td>
+<td><span class="pill {{ risk_band(r.risk_score) }}">{{ r.risk_score }} {{ risk_band(r.risk_score) }}</span>{% if r.id in collusion %} <span class="pill high" title="Shares many wrong answers with another candidate">similar</span>{% endif %}</td>
+<td><a class="pill {{ r.review_status }} pill-link" href="{{ url_for('admin.attempt_view', attempt_id=r.id) }}#review" title="Open this candidate's exam record and record your decision">{{ {'pending':'Pending: review now','cleared':'Cleared','flagged':'Flagged: review now','disqualified':'Disqualified'}[r.review_status] }} →</a></td>
+<td>{{ ((r.submitted_at - r.started_at)|mins) if r.submitted_at else '-' }}</td></tr>{% endfor %}</table>
+{% else %}<div class="card muted">Nobody has started this exam yet.</div>{% endif %}
+{% endblock %}

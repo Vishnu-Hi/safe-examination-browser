@@ -1,0 +1,66 @@
+{% extends "base.html" %}{% block title %}{{ att.name }} · {{ exam.title }}{% endblock %}
+{% block content %}{% include "admin/_examnav.html" %}
+<div class="actions"><h1 class="mb0">{{ att.name }}</h1><span class="muted">{{ att.email }}</span><span class="spacer"></span>
+<button class="btn secondary no-print" type="button" id="print-report">Print / save incident report</button></div>
+{% if not chain_ok %}<div class="flash error">Warning: this candidate's event log fails its integrity check. Records were changed outside the application.</div>{% endif %}
+<div class="grid g3 mt">
+<div class="card"><div class="muted">Score</div>
+{% if att.submitted_at %}<div class="stat">{{ '%g' % att.score }} / {{ '%g' % att.max_score }}</div><div class="small">{{ att.score|pct(att.max_score) }}
+{% if att.needs_review %} · <span class="pill warn">written answers need marking</span>{% elif att.max_score %} · {% if 100*att.score/att.max_score >= exam.pass_percent %}<span class="pill pass">Pass</span>{% else %}<span class="pill fail">Fail</span>{% endif %}{% endif %}</div>
+{% else %}<div class="stat">In progress</div><div class="small muted">{{ (att.deadline - now)|mins }} left</div>{% endif %}</div>
+<div class="card"><div class="muted">Integrity risk</div><div class="stat"><span class="pill {{ band }}">{{ att.risk_score }} · {{ band }}</span></div>
+<div class="small muted">{{ att.violations }} violation(s){% if exam.max_violations %} · auto-submit at {{ exam.max_violations }}{% endif %}</div></div>
+<div class="card"><div class="muted">Timing</div><div class="small">Started {{ att.started_at|dt }}<br>
+{% if att.submitted_at %}Ended {{ att.submitted_at|dt }} ({{ {'candidate':'submitted by candidate','timeout':'time ran out','violations':'auto-submitted for violations','terminated':'terminated by HR'}[att.submit_reason] }})<br>Used {{ (att.submitted_at - att.started_at)|mins }}{% endif %}
+<br>IP {{ att.ip_address }}{% if att.id_document %}<br>ID shown: <b>{{ att.id_document }}</b>{% endif %}</div></div></div>
+
+<div class="grid g2">
+<div class="card"><h2>Incident summary</h2>
+{% if summary %}<table class="small incident-summary"><tr><th>Cheating attempt</th><th class="right">Times</th><th class="right">Warnings</th><th class="right">Total time</th><th class="right">Longest</th></tr>
+{% for s in summary %}<tr><td>{{ s.label }}</td><td class="right"><b>{{ s.n }}</b>×</td><td class="right">{{ s.strikes or '-' }}</td>
+<td class="right">{{ s.total|dur if s.timed else 'instant' }}</td><td class="right">{{ s.longest|dur if s.timed else '-' }}</td></tr>{% endfor %}</table>
+<p class="small muted">Every cheating attempt gives the candidate a warning pop-up{% if exam.max_violations %}; the {{ exam.max_violations }}{{ {1:'st',2:'nd',3:'rd'}.get(exam.max_violations, 'th') }} warning submits the paper automatically and sends it to HR{% endif %}. Incidents within a few seconds of each other (one Alt+Tab leaves the tab, the focus and fullscreen together) give one warning.</p>
+{% else %}<p class="muted">No incidents recorded.</p>{% endif %}</div>
+<div class="card no-print" id="review"><h2>HR decision</h2>
+<p>Current: <span class="pill {{ att.review_status }}">{{ att.review_status }}</span>{% if att.review_note %}<br><span class="small">{{ att.review_note }}</span>{% endif %}</p>
+<form method="post" action="{{ url_for('admin.attempt_review', attempt_id=att.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<select name="status"><option value="pending">Pending review</option><option value="cleared">Cleared: no cheating</option><option value="flagged">Flagged: needs a second look</option>{% if g.admin.role == 'admin' %}<option value="disqualified">Disqualified</option>{% endif %}</select>
+<label>Note (reason, evidence looked at)</label><textarea name="note" maxlength="2000">{{ att.review_note }}</textarea>
+<p class="mt"><button class="btn">Save decision</button></p></form>
+{% if g.admin.role == 'admin' %}<details class="mt"><summary>Administrator actions</summary>
+{% if not att.submitted_at %}
+<form method="post" action="{{ url_for('admin.attempt_terminate', attempt_id=att.id) }}" data-confirm="End this candidate's exam now?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Terminate now: reason</label><input type="text" name="reason" required maxlength="300"><p><button class="btn danger small">Terminate exam</button></p></form>
+<form method="post" action="{{ url_for('admin.attempt_unlock_device', attempt_id=att.id) }}" data-confirm="Let the candidate continue on a different computer?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<p class="hint">Computer crashed? Let them continue on another computer (the timer keeps running).</p><button class="btn secondary small">Unlock to another computer</button></form>{% endif %}
+<form method="post" action="{{ url_for('admin.attempt_reset', attempt_id=att.id) }}" data-confirm="Delete this attempt and all its evidence so the candidate can start over?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Allow a fresh restart: reason</label><input type="text" name="reason" required maxlength="300"><p><button class="btn danger small">Delete attempt and allow restart</button></p></form></details>{% endif %}
+</div></div>
+
+{% if incs %}<div class="card"><h2>Each cheating attempt <span class="muted small">({{ incs|length }})</span></h2>
+<table class="small"><tr><th>Started</th><th>Cheating attempt</th><th>How long</th><th>Warning</th><th>Details</th></tr>
+{% for i in incs %}<tr class="sev-{{ i.severity }}"><td class="nowrap">{{ i.at|dt }}</td><td>{{ i.label }}</td>
+<td class="nowrap">{% if i.status == 'instant' %}<span class="muted">instant</span>{% elif i.status == 'ongoing' %}<b>{{ i.seconds|dur }}</b> {% if att.submitted_at %}<span class="muted">(until the exam ended)</span>{% else %}<span class="pill warn">still going</span>{% endif %}{% else %}<b>{{ i.seconds|dur }}</b>{% endif %}</td>
+<td class="nowrap">{% if i.strike %}<span class="pill {{ 'high' if exam.max_violations and i.strike >= exam.max_violations else 'medium' }}">{{ i.strike }}{% if exam.max_violations %} of {{ exam.max_violations }}{% endif %}</span>{% if exam.max_violations and i.strike >= exam.max_violations and att.submit_reason == 'violations' %} <span class="small">auto-submitted</span>{% endif %}{% else %}<span class="muted">same act</span>{% endif %}</td>
+<td class="muted">{{ i.detail }}{% if i.repeats %} (seen {{ i.repeats + 1 }}×){% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
+
+<div class="card"><h2>Photos and screenshots <span class="muted small">({{ snaps|length }})</span></h2>
+{% if snaps %}<div class="gallery">{% for s in snaps %}<figure><a href="{{ url_for('admin.evidence', snap_id=s.id) }}" target="_blank" rel="noopener"><img loading="lazy" src="{{ url_for('admin.evidence', snap_id=s.id) }}" alt="{{ s.kind }}"></a>
+<figcaption><b>{% if s.kind == 'id_card' %}{{ {'id:aadhaar':'Aadhaar card','id:pan':'PAN card','id:voter':'Voter ID card'}.get(s.reason, 'ID card') }}{% else %}{{ {'reference':'Face photo','webcam':'Webcam','screen':'Screen'}[s.kind] }}{% endif %}</b> {{ s.created_at|dt }}<br>{{ label(s.reason) if s.reason and s.kind != 'id_card' else '' }}</figcaption></figure>{% endfor %}</div>
+{% else %}<p class="muted">No images.</p>{% endif %}</div>
+
+<div class="card"><h2>Answers</h2>
+{% for it in items %}<div class="qcard" id="q{{ it.q.id }}"><div class="meta">Q{{ it.n }} · {{ '%g' % it.q.marks }} mark(s) ·
+{% if it.a is none %}<span class="pill">not answered</span>{% elif it.a.awarded is none %}<span class="pill warn">needs marking</span>{% else %}<b>{{ '%g' % it.a.awarded }}</b> awarded{% if it.a.manual %} (by HR){% endif %}{% endif %}
+{% if it.a and it.a.changes %} · changed {{ it.a.changes }}×{% endif %}</div>
+<pre class="prompt"><b>{{ it.q.prompt }}</b></pre>
+{% if it.q.qtype == 'text' %}<pre class="prompt">{{ it.resp if it.resp else '—' }}</pre>
+{% else %}<ul class="small">{% for o in it.opts %}<li class="{{ 'opt-correct' if o.is_correct }} {{ 'opt-wrong' if o.id in it.chosen and not o.is_correct }}">{% if o.id in it.chosen %}☑{% else %}☐{% endif %} {{ o.body }}{% if o.is_correct %} ✓{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% if att.submitted_at and it.q.qtype == 'text' %}<form method="post" action="{{ url_for('admin.attempt_mark', attempt_id=att.id) }}" class="actions no-print"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="question_id" value="{{ it.q.id }}">
+<input type="number" name="marks" min="0" max="{{ it.q.marks }}" step="0.5" value="{{ '%g' % it.a.awarded if it.a and it.a.awarded is not none else '' }}" class="small" required> / {{ '%g' % it.q.marks }} <button class="btn small">Save marks</button></form>{% endif %}
+</div>{% endfor %}</div>
+
+<div class="card"><h2>Full timeline <span class="muted small">({{ events|length }} events, tamper-evident)</span></h2>
+<table class="small"><tr><th>Time</th><th>Severity</th><th>Event</th><th>Details</th></tr>
+{% for e in events %}<tr class="sev-{{ e.severity }}"><td class="nowrap">{{ e.created_at|dt }}</td><td><span class="pill {{ sev[e.severity] if e.severity > 1 else '' }}">{{ sev[e.severity] }}</span></td><td>{{ label(e.kind) }}</td><td class="muted">{{ e.detail }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

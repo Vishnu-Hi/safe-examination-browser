@@ -1,0 +1,65 @@
+{% extends "base.html" %}{% block title %}Candidates · {{ exam.title }}{% endblock %}
+{% block content %}{% include "admin/_examnav.html" %}
+{% if new_codes %}
+<div class="card" id="new-codes"><h2>New access codes</h2>
+<p>{% if mail_ready %}Each person was emailed their code (see the messages above). {% endif %}You can see a code again later by double-clicking the candidate in the list below.</p>
+<table><tr><th>Name</th><th>Email</th><th>Profile</th><th>Company</th><th>Access code</th></tr>
+{% for p in new_codes %}<tr><td>{{ p.name }}</td><td>{{ p.email }}</td><td>{{ p.profile or '-' }}</td><td>{{ p.company or '-' }}</td><td><span class="codebox">{{ p.code }}</span> <button class="btn small secondary copy-one" type="button" data-code="{{ p.code }}">Copy code</button></td></tr>{% endfor %}</table>
+<form method="post" action="{{ url_for('admin.candidates_codes_xlsx', exam_id=exam.id) }}" class="actions mt">
+<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% for p in new_codes %}<input type="hidden" name="cid" value="{{ p.id }}">{% endfor %}
+<button class="btn">Download as Excel</button>
+<button class="btn secondary" type="button" id="copy-codes">Copy invitation emails</button></form>
+<textarea id="invite-letter" class="hidden" readonly>{% for p in new_codes %}{{ p.letter }}
+{% endfor %}</textarea>
+{% if single %}<p><a class="btn secondary" href="{{ url_for('admin.candidates', exam_id=exam.id) }}">Back to candidates</a></p>{% endif %}
+</div>{% endif %}
+{% if rows is not none %}
+<h1>Candidates <span class="muted small">({{ rows|length }})</span></h1>
+<div class="card"><h2>Add candidates</h2>
+<p class="small muted">Each person gets their own access code{% if mail_ready %}, emailed to them straight away{% endif %}.
+They must start the test within 48 hours of that email; the code stops working after that.</p>
+<form method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<table class="people-table" id="people-rows"><tr><th>Name</th><th>Email</th><th>Profile</th><th>Company</th><th></th></tr>
+{% for i in range(3) %}<tr class="person-row"><td><input type="text" name="name" maxlength="120" placeholder="Full name" aria-label="Name"></td>
+<td><input type="email" name="email" maxlength="254" placeholder="name@example.com" aria-label="Email"></td>
+<td><input type="text" name="profile" maxlength="120" placeholder="e.g. Data Analyst" aria-label="Profile" class="keep"></td>
+<td><input type="text" name="company" maxlength="120" placeholder="e.g. Acme Technologies" aria-label="Company" class="keep"></td>
+<td><button class="btn small secondary row-del" type="button" aria-label="Remove row">&times;</button></td></tr>{% endfor %}</table>
+<p><button class="btn small secondary" type="button" id="add-person">+ Add another person</button></p>
+<p class="hint">Profile and Company appear in the invitation email ("Thank you for your interest in the <i>Profile</i> position at <i>Company</i>").</p>
+<label>…or upload an Excel (.xlsx) or CSV file with the columns <b>Name</b>, <b>Email</b>, <b>Profile</b>, <b>Company</b>
+(<a href="{{ url_for('admin.candidates_template') }}">download the Excel template</a>)</label>
+<input type="file" name="file" accept=".csv,.xlsx,text/csv">
+<p class="mt"><button class="btn">Add and create access codes</button></p></form></div>
+{% if rows %}
+<div class="actions">
+{% if mail_ready %}<form method="post" action="{{ url_for('admin.exam_email_codes', exam_id=exam.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn">Email codes to everyone not yet sent</button></form>
+{% elif g.admin.role == 'admin' %}<a class="btn" href="{{ url_for('admin.email_settings') }}">Set up email to send access codes</a>
+{% else %}<p class="small muted">Email is not set up yet. Ask an administrator to set it up under Email settings.</p>{% endif %}</div>
+<p class="small muted">Double-click a candidate to see their details and access code.</p>
+<table id="cand-table" data-csrf="{{ csrf_token() }}"><tr><th>Name</th><th>Email</th><th>Profile · Company</th><th>Code ends</th><th>Email</th><th>Status</th><th>Time to start</th><th>Score</th><th>Violations</th><th></th></tr>
+{% for r in rows %}<tr class="cand-row" tabindex="0" data-details="{{ url_for('admin.candidate_details', cid=r.id) }}">
+<td><span class="cand-name">{{ r.name }}</span></td><td>{{ r.email }}</td><td class="small">{{ r.profile or '-' }}{% if r.company %}<br><span class="muted">{{ r.company }}</span>{% endif %}</td><td><span class="small muted code-hint" title="Only the last 2 characters are kept. Use New code if the code is lost.">ends in {{ r.code_hint }}</span></td>
+<td>{% if r.invite_sent_at %}<span class="pill ok" title="{{ r.invite_sent_at|dt }}">Sent</span>{% elif r.invite_error %}<span class="pill bad" title="{{ r.invite_error }}">Failed</span>{% else %}<span class="pill">Not sent</span>{% endif %}</td>
+<td>{% if not r.attempt_id %}<span class="pill">Not started</span>{% elif r.submitted_at %}<span class="pill ok">Finished</span>{% else %}<span class="pill info">In progress</span>{% endif %}</td>
+<td>{% if r.attempt_id %}<span class="muted">-</span>{% elif r.expires_at and r.expires_at <= now %}<span class="pill bad">Expired</span>
+{% elif r.expires_at %}<span title="Code works until {{ r.expires_at|dt }}{% if r.reminders_sent %} · {{ r.reminders_sent }} reminder(s) sent{% endif %}">{{ (r.expires_at - now)|hours_left }} left</span>{% else %}-{% endif %}</td>
+<td>{{ r.score|pct(r.max_score) if r.submitted_at else '-' }}</td>
+<td>{% if r.attempt_id %}{{ r.violations }}{% else %}-{% endif %}</td>
+<td class="actions nowrap">{% if r.attempt_id %}<a class="btn small secondary" href="{{ url_for('admin.attempt_view', attempt_id=r.attempt_id) }}">Open</a>{% endif %}
+{% if mail_ready and not r.attempt_id %}<form method="post" action="{{ url_for('admin.candidate_email', cid=r.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn small secondary">{{ 'Resend email' if r.invite_sent_at else 'Email code' }}</button></form>{% endif %}
+{% if not r.attempt_id %}<form method="post" action="{{ url_for('admin.candidate_regenerate', cid=r.id) }}" data-confirm="Create a new code for {{ r.name }}? The old code stops working and they get a fresh 48 hours."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn small secondary">New code</button></form>{% endif %}
+{% if g.admin.role == 'admin' %}<form method="post" action="{{ url_for('admin.candidate_delete', cid=r.id) }}" data-confirm="Delete {{ r.name }} and all their answers and evidence?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn small danger">Delete</button></form>{% endif %}</td></tr>{% endfor %}</table>
+{% endif %}{% endif %}
+<div class="modal-backdrop" id="cand-modal" hidden>
+ <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cm-name">
+  <button class="modal-close" type="button" aria-label="Close">&times;</button>
+  <h2 id="cm-name"></h2><p class="muted small" id="cm-email"></p>
+  <div class="modal-code"><span class="small muted">Access code</span><div><span class="codebox" id="cm-code"></span>
+   <button class="btn small secondary" type="button" id="cm-copy">Copy code</button>
+   <button class="btn small" type="button" id="cm-send" hidden>Email code</button></div><p class="hint" id="cm-code-note"></p><p class="hint" id="cm-email-note"></p></div>
+  <dl class="modal-grid" id="cm-grid"></dl>
+  <p class="actions mt"><a class="btn small" id="cm-attempt" href="#">Open exam record</a></p>
+ </div>
+</div>
+{% endblock %}

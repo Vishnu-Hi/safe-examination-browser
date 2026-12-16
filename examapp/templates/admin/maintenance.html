@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Backup and retention{% endblock %}
+{% block content %}<h1>Backup and retention</h1><div class="grid g2">
+<div class="card"><h2>Backup</h2><p>Downloads a complete copy of the database (exams, results, logs). Store it somewhere safe and encrypted. Evidence photos are in the <span class="codebox small">instance/evidence</span> folder on the server.</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="backup"><button class="btn">Download backup</button></form></div>
+<div class="card"><h2>Evidence retention</h2><p>Photos and screenshots are kept for <b>{{ days }} days</b>, then should be deleted to protect candidate privacy.</p>
+<form method="post" data-confirm="Permanently delete evidence images older than {{ days }} days?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="purge"><button class="btn danger">Delete evidence older than {{ days }} days</button></form></div></div>
+{% endblock %}

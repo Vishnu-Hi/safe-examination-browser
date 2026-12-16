@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>{{ exam.title }} · Exam</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="{{ url_for('static', filename='exam.css') }}">
+</head>
+<body class="exam">
+<script type="application/json" id="exam-config" nonce="{{ csp_nonce() }}">{{ config|tojson }}</script>
+<meta name="csrf" content="{{ csrf_token() }}">
+
+<!-- Phase 1: system checks, rules and ID photo -->
+<section id="precheck" class="precheck {{ 'hidden' if started }}">
+  <div class="card"><h1>{{ exam.title }}</h1>
+    <p class="muted">{{ cand.name }} · {{ exam.duration_minutes }} minutes · the timer cannot be paused once you start.</p>
+    {% if exam.instructions %}<pre class="prompt">{{ exam.instructions }}</pre>{% endif %}
+  </div>
+  <div class="card"><h2>1. System check</h2>
+    <ul class="checklist" id="checks">
+      <li data-check="browser"><span class="state wait">…</span><span>Supported browser</span></li>
+      <li data-check="screens"><span class="state wait">…</span><span>Single screen</span></li>
+      <li data-check="camera" class="{{ '' if exam.require_webcam else 'hidden' }}"><span class="state wait">…</span><span>Webcam</span></li>
+      <li data-check="face" class="{{ '' if exam.require_webcam else 'hidden' }}"><span class="state wait">…</span><span>Face clearly visible</span></li>
+      <li data-check="mic" class="{{ '' if exam.require_microphone else 'hidden' }}"><span class="state wait">…</span><span>Microphone</span></li>
+      <li data-check="screenshare" class="{{ '' if exam.require_screen_share else 'hidden' }}"><span class="state wait">…</span><span>Entire screen shared <button type="button" class="btn small secondary" id="btn-share">Share screen</button><br><span class="small muted">In the window that opens, choose <b>Entire screen</b>. Sharing a window or a browser tab is refused.</span></span></li>
+    </ul>
+    <p class="hint" id="check-msg"></p>
+    <p><button type="button" class="btn secondary small" id="btn-recheck">Run checks again</button></p>
+  </div>
+  <div class="card {{ '' if exam.require_webcam else 'hidden' }}" id="photo-card"><h2>2. Identity photos</h2>
+    <p class="small"><b>Step A:</b> take a photo of your face with the webcam.
+      <b>Step B:</b> choose which ID card you have, type its number, then <b>upload a photo or scan of that card from your computer</b>
+      (the side with your photo and number). HR compares them with photos taken during the exam.</p>
+    <fieldset class="idpick" id="id-type-group"><legend>Which ID document will you show?</legend>
+      <label class="idopt"><input type="radio" name="id_type" value="aadhaar"><span><b>Aadhaar card</b><small>12-digit number</small></span></label>
+      <label class="idopt"><input type="radio" name="id_type" value="pan"><span><b>PAN card</b><small>10 characters, like ABCPE1234F</small></span></label>
+      <label class="idopt"><input type="radio" name="id_type" value="voter"><span><b>Voter ID card</b><small>EPIC number, like ABC1234567</small></span></label>
+    </fieldset>
+    <div id="id-number-row" class="hidden"><label for="id-number" id="id-number-label">Number on your card</label>
+      <input type="text" id="id-number" autocomplete="off" spellcheck="false" maxlength="20" class="idnum">
+      <p class="hint" id="id-number-msg">Only the last 4 characters are kept; HR never sees your full number.</p></div>
+    <div class="photo-row"><div><div class="camwrap"><video id="precheck-video" autoplay muted playsinline></video></div></div>
+      <div><canvas id="ref-canvas" width="320" height="240"></canvas><canvas id="id-canvas" width="320" height="240"></canvas></div></div>
+    <p class="actions mt"><button type="button" class="btn secondary" id="btn-ref">Take face photo</button><button type="button" class="btn secondary" id="btn-id">Upload ID card photo</button>
+      <input type="file" id="id-file" accept="image/jpeg,image/png,image/webp" class="hidden"></p>
+    <p class="hint">ID card photo: JPG or PNG from your computer, clear and readable, with the whole card in the picture.</p>
+    <p class="hint" id="photo-msg"></p>
+  </div>
+  <div class="card"><h2>{{ '3' if exam.require_webcam else '2' }}. Rules</h2>
+    <ul class="small">
+      <li><b>The use of unapproved outside tools, such as ChatGPT etc., during the interview will result in the disqualification of candidacy.</b></li>
+      <li>Stay in fullscreen on this page until you submit. Do not switch tabs or windows, or open other programs.</li>
+      <li>Copy, paste, right-click, printing, screenshots and developer tools are blocked and recorded.</li>
+      {% if exam.require_webcam %}<li>Keep your face visible to the camera. Nobody else may be in the room.</li>{% endif %}
+      {% if exam.require_microphone %}<li>Stay quiet: talking is detected.</li>{% endif %}
+      <li>Switching to another tab or window counts as a warning immediately. Looking away, talking or another voice, another face, a hidden face, or being out of fullscreen counts once it lasts more than 3 seconds.</li>
+      <li>Every cheating attempt gives you a warning and is time-stamped for HR review, with how long it lasted.{% if exam.max_violations %} <b>After {{ exam.max_violations }} warnings the paper is submitted automatically and sent to HR.</b>{% endif %}</li>
+      <li>If your internet drops, keep going: answers are saved on this computer and sent when you are back online. Do not close the page.</li>
+    </ul>
+    <p class="small mb0"><b>These {{ cheating_rules|length }} actions count as cheating. Each one gives you a warning, so do not attempt any of them:</b></p>
+    <ol class="small cheating-rules">{% for r in cheating_rules %}<li>{{ r }}</li>{% endfor %}</ol>
+    <label class="inline"><input type="checkbox" id="consent"> <span>I will follow these rules and agree that my camera{% if exam.require_microphone %}, microphone{% endif %}{% if exam.require_screen_share %}, screen{% endif %} and activity are monitored for this exam.</span></label>
+    <p class="mt"><button type="button" class="btn" id="btn-start" disabled>Start exam{{ ' in fullscreen' if exam.require_fullscreen }}</button></p>
+  </div>
+</section>
+
+<!-- Phase 2: the exam -->
+<section id="exam" class="hidden">
+  <header class="exam-header">
+    <span class="title">{{ exam.title }}</span>
+    <span class="status-chip" id="net-chip">Online</span>
+    <span class="status-chip" id="viol-chip">0 warnings</span>
+    <span class="save-state" id="save-state"></span>
+    <span class="timer" id="timer">--:--</span>
+  </header>
+  <div class="exam-main">
+    <div class="qpanel" id="qpanel" aria-live="polite"></div>
+    <aside class="side">
+      <div class="card mb0"><div class="camwrap {{ '' if exam.require_webcam else 'hidden' }}"><video id="exam-video" autoplay muted playsinline></video><span class="camstatus" id="cam-status">Camera</span></div>
+        <p class="small muted mb0">{{ cand.name }}</p></div>
+      <div class="card mb0"><div class="small muted">Questions</div><div class="palette" id="palette"></div>
+        <p class="small muted">Green = answered · orange line = marked for review</p>
+        <button type="button" class="btn danger" id="btn-submit">Submit exam</button></div>
+    </aside>
+  </div>
+</section>
+
+<div class="overlay hidden" id="overlay"><div class="box"><h2 id="ov-title"></h2><p id="ov-text"></p><ul id="ov-list" class="hidden"></ul><p><button type="button" class="btn" id="ov-btn"></button></p></div></div>
+<div class="toast hidden" id="toast"></div>
+<script type="module" src="{{ url_for('static', filename='exam.js') }}" nonce="{{ csp_nonce() }}"></script>
+</body>
+</html>

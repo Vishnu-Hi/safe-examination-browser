@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% block title %}Email settings{% endblock %}
+{% block content %}
+<h1>Email settings</h1>
+<p class="muted">Candidates get their access code by email from this account: automatically when you add them,
+and again whenever you press <b>Email code</b> or create a <b>New code</b>.</p>
+{% if local %}<div class="flash error"><b>The exam link in the emails would be {{ link }}</b>, which only works on this computer.
+Candidates on their own computers cannot open it. Put the site on your company address first and type that address
+under <b>Site address for candidates</b> below.</div>{% endif %}
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<h2>1. Your email provider</h2>
+<p class="small">Quick fill:
+<button class="btn small secondary" name="preset" value="gmail">Gmail / Google Workspace</button>
+<button class="btn small secondary" name="preset" value="outlook">Outlook / Microsoft 365</button></p>
+<div class="grid g3">
+<div><label>Email server (SMTP)</label><input type="text" name="smtp_host" value="{{ s.smtp_host }}" placeholder="smtp.gmail.com"></div>
+<div><label>Port</label><input type="text" name="smtp_port" value="{{ s.smtp_port }}" inputmode="numeric"></div>
+<div><label>Security</label><select name="smtp_security">
+{% for v, l in [('starttls','STARTTLS (port 587)'),('ssl','SSL/TLS (port 465)'),('none','None (internal relay only)')] %}
+<option value="{{ v }}" {{ 'selected' if s.smtp_security == v }}>{{ l }}</option>{% endfor %}</select></div>
+</div>
+<h2>2. Sign-in for the sending mailbox</h2>
+<div class="grid g3">
+<div><label>Username (usually the email address)</label><input type="text" name="smtp_user" value="{{ s.smtp_user }}" autocomplete="off"></div>
+<div><label>Password or app password</label><input type="password" name="smtp_password" autocomplete="new-password" placeholder="{{ '•••••••• saved (leave empty to keep)' if s.has_password else '' }}"></div>
+<div><label>Sender name</label><input type="text" name="from_name" value="{{ s.from_name }}" placeholder="HR Team"></div>
+<div><label>Company name (used when a candidate has no Company)</label><input type="text" name="company" value="{{ s.company }}" maxlength="120" placeholder="Acme Technologies"></div>
+</div>
+<label>Send from (email address)</label><input type="email" name="from_address" value="{{ s.from_address }}" placeholder="hr@yourcompany.com">
+<p class="hint">Gmail and Outlook need an <b>app password</b> when two-step sign-in is on (Google account → Security → App passwords).
+The password is stored encrypted.</p>
+<h2>3. Site address for candidates</h2>
+<label>Address candidates open (leave empty to use {{ link }})</label>
+<input type="text" name="public_url" value="{{ s.public_url }}" placeholder="https://exams.yourcompany.com">
+<p class="hint">Webcam, microphone and screen sharing only work over https:// (or on this computer).</p>
+<h2>4. Email subject lines</h2>
+<label>Subject of the email with the access code</label>
+<input type="text" name="invite_subject" value="{{ s.invite_subject }}" maxlength="200">
+<label>Subject of the reminder emails</label>
+<input type="text" name="reminder_subject" value="{{ s.reminder_subject }}" maxlength="200">
+<p class="hint">You can use <code>{company}</code>, <code>{role}</code> (the candidate's Profile), <code>{name}</code> (candidate's name), <code>{exam}</code> (test name),
+<code>{hours_left}</code> (hours left to start) and <code>{expires}</code> (date and time the code stops working).
+Candidates must start within 48 hours
+of the first email; until then a reminder goes out every 12 hours (after 12, 24 and 36 hours).
+Leave a box empty to go back to the standard subject.</p>
+<div class="actions mt"><button class="btn" name="action" value="save">Save</button>
+<input type="email" name="test_to" placeholder="send a test to…" class="inline">
+<button class="btn secondary" name="action" value="test">Save and send test email</button></div>
+</form>
+{% endblock %}

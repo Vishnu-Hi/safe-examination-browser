@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}{{ exam.title }}{% endblock %}
+{% block content %}{% include "admin/_examnav.html" %}
+<h1>{{ exam.title }}</h1>
+<div class="grid g3">
+<div class="card"><div class="muted">Questions</div><div class="stat">{{ stats.nq }}</div><div class="small muted">{{ '%g' % stats.marks }} marks in the pool{% if exam.questions_per_candidate %} · {{ exam.questions_per_candidate }} per candidate{% endif %}</div></div>
+<div class="card"><div class="muted">Candidates</div><div class="stat">{{ stats.nc }}</div></div>
+<div class="card"><div class="muted">Duration</div><div class="stat">{{ exam.duration_minutes }} min</div><div class="small muted">Pass mark {{ '%g' % exam.pass_percent }}%</div></div>
+</div>
+<div class="card"><h2>Checklist</h2><ol>
+<li>{% if stats.nq >= policy.questions_per_candidate and stats.nq %}✅{% else %}⬜{% endif %} <a href="{{ url_for('admin.questions', exam_id=exam.id) }}">Upload this exam's question bank</a>: at least {{ policy.questions_per_candidate }} questions (Excel or CSV). Each candidate of this exam gets {{ policy.questions_per_candidate }} at random from it.</li>
+<li>{% if stats.nc %}✅{% else %}⬜{% endif %} <a href="{{ url_for('admin.candidates', exam_id=exam.id) }}">Add candidates</a> and send each one the start link and their access code.</li>
+<li>✅ The exam is always open. Each candidate must start within 48 hours of receiving their code; after that their code stops working. Reminders are emailed every 12 hours until they start.</li>
+<li>Watch the <a href="{{ url_for('admin.live', exam_id=exam.id) }}">live monitor</a>, then review <a href="{{ url_for('admin.results', exam_id=exam.id) }}">results</a>.</li></ol>
+<p class="small muted">Start link for candidates: <span class="codebox small">{{ entry_url }}</span></p>
+{% if g.admin.role == 'admin' %}
+<div class="actions">
+<a class="btn secondary" href="{{ url_for('admin.exam_edit', exam_id=exam.id) }}">Settings</a>
+</div>{% endif %}</div>
+<div class="card"><h2>Protection in use (company rules, always on)</h2><ul class="small">
+<li>Always on: one-time personal codes, exam locked to one computer and one tab, server-side timer, copy/paste/right-click/print/shortcut blocking, tab-switch and focus detection, answer validation, server-side scoring, network-loss recovery, similarity check, tamper-evident logs.</li>
+<li>Fullscreen: <b>{{ 'required' if exam.require_fullscreen else 'off' }}</b> · Webcam AI: <b>{{ 'on' if exam.require_webcam else 'off' }}</b> · Microphone: <b>{{ 'on' if exam.require_microphone else 'off' }}</b> · Screen share: <b>{{ 'required' if exam.require_screen_share else 'off' }}</b> · Second monitors: <b>{{ 'blocked' if exam.block_multi_monitor else 'allowed' }}</b></li>
+<li>Auto-submit: <b>{{ ('after %d violations' % exam.max_violations) if exam.max_violations else 'off (HR reviews)' }}</b></li></ul></div>
+{% if g.admin.role == 'admin' %}
+<details class="card"><summary>Delete this exam</summary>
+<p>This permanently deletes the exam, its questions, candidates, answers and evidence.</p>
+<form method="post" action="{{ url_for('admin.exam_delete', exam_id=exam.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Type the exam title to confirm</label><input type="text" name="confirm_title" autocomplete="off">
+<p class="mt"><button class="btn danger">Delete permanently</button></p></form></details>{% endif %}
+{% endblock %}

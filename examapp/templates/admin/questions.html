@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% block title %}Question bank · {{ exam.title }}{% endblock %}
+{% block content %}{% include "admin/_examnav.html" %}
+<h1>Question bank of this exam <span class="muted small">({{ questions|length }} questions)</span></h1>
+<p class="muted">These questions belong to <b>{{ exam.title }}</b> only. Every candidate invited to this exam gets
+{{ exam_policy().questions_per_candidate }} of them at random. Other exams have their own question banks.
+Repeated questions (same text) are skipped, so no question has a higher chance of being picked.</p>
+<div class="grid g4">
+<div class="card bankstat"><div class="small muted">Questions in the bank</div><div class="big">{{ stats.total }}</div></div>
+<div class="card bankstat"><div class="small muted">Per candidate (random)</div><div class="big">{{ stats.per_candidate }}</div></div>
+<div class="card bankstat"><div class="small muted">Candidates in this exam</div><div class="big">{{ stats.candidates }}</div></div>
+<div class="card bankstat"><div class="small muted">Sections</div><div class="big">{{ groups|length }}</div><div class="small muted">{{ stats.single }} one-answer · {{ stats.multiple }} several-answer · {{ stats.text }} written</div></div>
+</div>
+{% if stats.total < stats.per_candidate %}<div class="flash error">The bank has {{ stats.total }} question(s) but each candidate needs {{ stats.per_candidate }}. Candidates cannot start until you add more.</div>{% endif %}
+{% if g.admin.role == 'admin' %}<p><a class="btn" href="#add">Upload or add questions</a></p>{% endif %}
+{% if started %}<div class="flash info">Candidates have already taken this exam. Edits re-grade submitted answers and are recorded in the audit log.</div>{% endif %}
+{% if groups %}<p class="small muted">Questions are grouped automatically by their <b>Section</b> (from the Section column of your file,
+or the box below); questions without one are grouped by type. Each candidate's paper keeps every section together.</p>
+<p class="actions small">{% for name, qs in groups %}<a class="pill" href="#sec-{{ loop.index }}">{{ name }} · {{ qs|length }}</a> {% endfor %}</p>{% endif %}
+{% for name, qs in groups %}<h2 class="mt" id="sec-{{ loop.index }}">{{ name }} <span class="muted small">({{ qs|length }})</span></h2>
+{% for q in qs %}
+<div class="qcard"><div class="actions"><span class="meta">#{{ loop.index }} · {{ {'single':'One correct answer','multiple':'Several correct answers','text':'Written answer'}[q.qtype] }} · {{ '%g' % q.marks }} mark{{ 's' if q.marks != 1 }}</span>
+<span class="spacer"></span>{% if g.admin.role == 'admin' %}<a class="btn small secondary" href="{{ url_for('admin.question_edit', qid=q.id) }}">Edit</a>
+<form method="post" action="{{ url_for('admin.question_delete', qid=q.id) }}" data-confirm="Delete this question?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn small danger">Delete</button></form>{% endif %}</div>
+<pre class="prompt">{{ q.prompt }}</pre>
+{% if q.qtype == 'text' %}<div class="small muted">{% if q.options %}Auto-graded if the answer matches: {% for o in q.options %}<span class="codebox small">{{ o.body }}</span> {% endfor %}{% else %}Marked by HR.{% endif %}</div>
+{% else %}<ul class="small">{% for o in q.options %}<li class="{{ 'opt-correct' if o.is_correct }}">{{ o.body }}{% if o.is_correct %} ✓{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>{% endfor %}
+{% else %}<div class="card muted">No questions yet. Add one below or upload an Excel/CSV file.</div>{% endfor %}
+{% if g.admin.role == 'admin' %}
+<div class="grid g2" id="add">
+<div class="card"><h2>Add a question</h2>
+<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Type</label><select name="qtype" id="qtype">
+<option value="single" {{ 'selected' if form.qtype == 'single' }}>Multiple choice: one correct answer</option>
+<option value="multiple" {{ 'selected' if form.qtype == 'multiple' }}>Multiple choice: several correct answers</option>
+<option value="text" {{ 'selected' if form.qtype == 'text' }}>Written answer</option></select>
+<label>Question</label><textarea name="prompt" required>{{ form.prompt }}</textarea>
+<div class="grid g2"><div><label>Marks</label><input type="number" name="marks" min="0.5" step="0.5" value="{{ form.marks or 1 }}"></div>
+<div><label>Section (optional)</label><input type="text" name="section" maxlength="60" list="section-list" value="{{ form.section }}" placeholder="e.g. Quantitative"></div></div>
+<datalist id="section-list">{% for sct in sections %}<option value="{{ sct }}">{% endfor %}</datalist>
+<label id="opt-label">Options: one per line, put * before each correct one</label>
+<textarea name="options" id="opt-box" placeholder="*Paris&#10;London&#10;Rome">{{ form.options }}</textarea>
+<p class="hint" id="opt-hint">For written answers, leave this empty for HR to mark by hand, or list exact accepted answers (one per line) to auto-grade.</p>
+<p class="mt"><button class="btn">Add question</button></p></form></div>
+<div class="card"><h2>Import many from a spreadsheet</h2>
+<p>Upload an <b>Excel (.xlsx)</b> or <b>CSV</b> file in either layout:</p>
+<ul class="small"><li><b>Company layout</b> (like the Aptitude Test sheet): <span class="codebox small">Section, Question, Option A, Option B, Option C, Option D, (Option E), Correct, Marks</span>. <b>Correct</b> is the letter, e.g. <b>C</b> (several: <b>A,C</b>). <b>Section</b> (e.g. Quantitative, Logical, Verbal) groups the questions automatically.</li>
+<li><b>Simple layout</b>: <span class="codebox small">type, question, marks, options, answer</span> with options separated by <b>|</b>; type is single, multiple or text. An optional <b>section</b> column groups them.</li></ul>
+<p><a href="{{ url_for('admin.questions_sample') }}">Download a sample file</a></p>
+<form method="post" action="{{ url_for('admin.questions_import', exam_id=exam.id) }}" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<input type="file" name="file" accept=".csv,.xlsx,text/csv" required>
+<p class="mt"><button class="btn">Import</button></p><p class="hint">If any row has a problem nothing is imported and you are told which row.</p></form></div>
+</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% block title %}{{ 'New exam' if is_new else 'Exam settings' }}{% endblock %}
+{% macro check(name, text, hint='') %}<label class="inline"><input type="checkbox" name="{{ name }}" value="1" {{ 'checked' if exam[name] }}><span>{{ text }}{% if hint %}<br><span class="hint">{{ hint }}</span>{% endif %}</span></label>{% endmacro %}
+{% block content %}
+<h1>{{ 'New exam' if is_new else 'Exam settings' }}</h1>
+<form method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<div class="grid g2">
+<div class="card"><h2>Basics</h2>
+<label>Exam title</label><input type="text" name="title" value="{{ exam.title }}" required maxlength="200">
+<label>Instructions shown to candidates</label><textarea name="instructions" maxlength="5000">{{ exam.instructions }}</textarea>
+<div class="grid g2">
+<div><label>Pass mark (%)</label><input type="number" name="pass_percent" min="0" max="100" step="0.1" value="{{ exam.pass_percent }}"></div>
+<div><label>Negative marking (%)</label><input type="number" name="negative_marking" min="0" max="100" step="1" value="{{ exam.negative_pct }}">
+<p class="hint">Share of a question's marks deducted for a wrong choice. 0 = off.</p></div>
+</div>
+<p class="hint">The exam is always open. Each candidate has 48 hours from receiving their access code to start it.</p>
+{{ check('show_result_to_candidate', 'Show the score to the candidate after submitting') }}
+</div>
+{% set p = exam_policy() %}
+<div class="card"><h2>Company exam rules (same for every test)</h2>
+<ul>
+<li><b>{{ p.questions_per_candidate }} questions</b> per candidate, picked at random from this exam's question bank, in random order with shuffled options</li>
+<li><b>{{ p.duration_minutes }} minutes</b>, timed by the server</li>
+<li><b>{{ p.max_violations }} strikes:</b> the exam is submitted automatically on violation number {{ p.max_violations }}</li>
+<li>Always on: Chrome or Edge only, fullscreen, entire-screen sharing, webcam AI monitoring with ID photo, microphone monitoring, second-monitor blocking, copy/paste/shortcut blocking, tab-switch detection</li>
+</ul>
+<p class="hint">These rules are fixed for the whole site and cannot be switched off here.</p>
+</div></div>
+{% if is_new %}<div class="card"><h2>Question bank for this exam</h2>
+<p>Upload this exam's own questions (Excel .xlsx or CSV). Every candidate you invite to this exam gets
+<b>{{ p.questions_per_candidate }} questions picked at random from this file</b>. Other exams are not affected.</p>
+<input type="file" name="file" accept=".csv,.xlsx,text/csv">
+<p class="hint">Same layouts as before: <span class="codebox small">Section, Question, Option A … Option E, Correct, Marks</span>
+(<a href="{{ url_for('admin.questions_sample') }}">sample file</a>). You can also skip this and upload on the next page.</p></div>{% endif %}
+<p><button class="btn">{{ 'Create exam' if is_new else 'Save settings' }}</button>
+<a class="btn secondary" href="{{ url_for('admin.dashboard') if is_new else url_for('admin.exam_view', exam_id=exam.id) }}">Cancel</a></p>
+</form>
+{% endblock %}

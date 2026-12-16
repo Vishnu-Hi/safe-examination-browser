@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Edit question{% endblock %}
+{% block content %}{% if exam %}{% include "admin/_examnav.html" %}{% else %}<p class="no-print"><a href="{{ back }}">‹ Question bank</a></p>{% endif %}
+<h1>Edit question</h1>
+{% if started %}<div class="flash info">Candidates have already taken this exam. Changing option text replaces the options, and answers already given to this question will no longer match. Changing only which option is correct keeps answers and re-grades them.</div>{% endif %}
+<div class="card"><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Type</label><select name="qtype" id="qtype">
+{% for v, t in [('single','Multiple choice: one correct answer'),('multiple','Multiple choice: several correct answers'),('text','Written answer')] %}
+<option value="{{ v }}" {{ 'selected' if q.qtype == v }}>{{ t }}</option>{% endfor %}</select>
+<label>Question</label><textarea name="prompt" required>{{ q.prompt }}</textarea>
+<div class="grid g2"><div><label>Marks</label><input type="number" name="marks" min="0.5" step="0.5" value="{{ '%g' % q.marks }}"></div>
+<div><label>Section (optional)</label><input type="text" name="section" maxlength="60" value="{{ q.section }}" placeholder="e.g. Quantitative"></div></div>
+<label id="opt-label">Options: one per line, put * before each correct one</label><textarea name="options" id="opt-box">{{ options_text }}</textarea>
+<p class="hint" id="opt-hint">For written answers: accepted answers, one per line (optional).</p>
+<p class="mt"><button class="btn">Save</button> <a class="btn secondary" href="{{ back }}">Cancel</a></p></form></div>
+{% endblock %}

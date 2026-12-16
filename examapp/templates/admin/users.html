@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}HR team{% endblock %}
+{% block content %}<h1>HR team</h1>
+{% if new_login %}<div class="card newlogin"><h2>{{ 'New user created' if new_login.new else 'Password reset' }}</h2>
+<p>Give these sign-in details to <b>{{ new_login.username }}</b>. Copy the password and send it to them.</p>
+<table class="kv"><tr><th>Sign-in page</th><td>{{ url_for('admin.login', _external=True) }}</td></tr>
+<tr><th>Username</th><td><span class="codebox">{{ new_login.username }}</span></td></tr>
+<tr><th>Temporary password</th><td><span class="codebox" id="new-pw">{{ new_login.password }}</span> <button type="button" class="btn small secondary copy-one" data-code="{{ new_login.password }}">Copy</button></td></tr></table>
+<p class="small muted">At the first sign-in they must choose their own password, then set up two-factor authentication with an authenticator app. Until they change it, you can see this password again by double-clicking their name.</p></div>{% endif %}
+<div class="card"><p class="small"><b>Administrators</b> can create and change exams, add candidates, terminate or reset exams, disqualify, export and manage the team. <b>Reviewers</b> can watch, review evidence, mark written answers, and flag or clear candidates. Everyone must use two-factor authentication.</p>
+<form method="post" class="actions"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<input type="text" name="username" placeholder="username" required maxlength="64"><select name="role"><option value="reviewer">Reviewer</option><option value="admin">Administrator</option></select><button class="btn">Add person</button></form></div>
+<p class="small muted">Double-click a member to see their details and, until they change it, their one-time password.</p>
+<table id="team-table" data-csrf="{{ csrf_token() }}"><tr><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Last sign-in</th><th></th></tr>
+{% for u in users %}<tr class="member-row" tabindex="0" data-details="{{ url_for('admin.user_details', uid=u.id) }}" title="Double-click for details"><td><b>{{ u.username }}</b>{% if u.must_change_pw %} <span class="pill warn">one-time password</span>{% endif %}</td><td>{{ u.role }}</td><td>{{ '✅' if u.totp_secret else '—' }}</td>
+<td>{% if not u.is_active %}<span class="pill bad">disabled</span>{% elif u.locked_until > 0 %}<span class="pill warn">locked</span>{% else %}<span class="pill ok">active</span>{% endif %}</td>
+<td class="small">{{ u.last_login_at|dt }}<br>{{ u.last_login_ip or '' }}</td>
+<td class="actions">{% for act, txt in ([('deactivate','Disable')] if u.is_active else [('activate','Enable')]) + ([('make_reviewer','Make reviewer')] if u.role=='admin' else [('make_admin','Make admin')]) + ([('reset_password','Reset password')] if u.id != g.admin.id else []) + ([('reset_2fa','Reset 2FA')] if u.totp_secret else []) %}
+<form method="post" action="{{ url_for('admin.user_update', uid=u.id) }}" data-confirm="{{ txt }} {{ u.username }}?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="{{ act }}"><button class="btn small secondary">{{ txt }}</button></form>{% endfor %}{% if u.id != g.admin.id %}<form method="post" action="{{ url_for('admin.user_update', uid=u.id) }}" data-confirm="Delete {{ u.username }}? They will no longer be able to sign in. This cannot be undone."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><button class="btn small danger">Delete</button></form>{% endif %}</td></tr>{% endfor %}</table>
+<div class="modal-backdrop" id="user-modal" hidden>
+ <div class="modal" role="dialog" aria-modal="true" aria-labelledby="um-name">
+  <button class="modal-close" type="button" aria-label="Close">&times;</button>
+  <h2 id="um-name"></h2><p class="muted small" id="um-role"></p>
+  <div class="modal-code" id="um-pw-box" hidden><span class="small muted">One-time password</span><div><span class="codebox" id="um-pw"></span>
+   <button class="btn small secondary" type="button" id="um-copy">Copy password</button></div><p class="hint" id="um-pw-note"></p></div>
+  <p class="hint" id="um-own" hidden>This member has already chosen their own password, so it cannot be shown. Use <b>Reset password</b> if they forgot it.</p>
+  <dl class="modal-grid" id="um-grid"></dl>
+ </div>
+</div>
+{% endblock %}

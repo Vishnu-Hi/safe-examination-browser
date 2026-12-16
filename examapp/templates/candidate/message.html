@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}{% block mainclass %}narrow{% endblock %}
+{% block content %}<div class="card"><h1>{{ title }}</h1><p>{{ message }}</p><p><a class="btn secondary" href="{{ url_for('candidate.entry') }}">Back</a></p></div>{% endblock %}
