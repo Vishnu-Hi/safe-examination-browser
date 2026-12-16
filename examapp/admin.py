@@ -111,6 +111,8 @@ def _password_problem(pw):
 @bp.route("/setup", methods=["GET", "POST"])
 @rate_limit("setup", 10, 60)
 def setup():
+    if os.environ.get("SECUREEXAM_SETUP_DISABLED") == "1":
+        abort(404)
     db = get_db()
     if db.execute("SELECT 1 FROM admins LIMIT 1").fetchone():
         return redirect(url_for("admin.login"))
