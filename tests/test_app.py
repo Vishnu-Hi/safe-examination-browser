@@ -7,6 +7,7 @@ import time
 import pytest
 
 from examapp.security import totp_now
+from conftest import local_only
 
 
 def setup_exam(h, **settings):
@@ -326,6 +327,7 @@ def test_fast_completion_flag(h):
 
 
 # ------------------------------------------------------------------ evidence & logs
+@local_only
 def test_snapshot_upload_and_tamper_detection(h, app):
     admin, eid, codes = setup_exam(h)
     cand = h.candidate(codes["asha@example.com"])
@@ -434,6 +436,7 @@ def test_terminate_requires_admin_and_reason(h):
     assert att["submit_reason"] == "terminated"
 
 
+@local_only
 def test_backup(h):
     admin = h.admin_client()
     r = h.post(admin, "/admin/maintenance", {"action": "backup"})
@@ -691,6 +694,7 @@ def test_static_scripts_and_styles_are_well_formed(tmp_path):
             assert r.returncode == 0, f + "\n" + r.stderr
 
 
+@local_only
 def test_id_number_must_match_the_chosen_document_and_is_stored_masked(h):
     from conftest import ALL_CHECKS
     from examapp import iddocs

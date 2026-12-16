@@ -5,7 +5,7 @@ import threading
 from email import message_from_bytes
 
 import pytest
-from conftest import CHROME_UA  # noqa: F401
+from conftest import CHROME_UA, local_only  # noqa: F401
 
 
 class _SMTPHandler(socketserver.StreamRequestHandler):
@@ -68,6 +68,7 @@ def _setup_mail(h, admin, port, **extra):
     assert r.status_code == 302
 
 
+@local_only
 def test_codes_are_emailed_and_work(h, app, smtp):
     admin = h.admin_client()
     _setup_mail(h, admin, smtp.server_address[1])

@@ -11,7 +11,7 @@ import uuid
 from flask import (Blueprint, Response, abort, current_app, g, jsonify, make_response, redirect,
                    render_template, request, session, url_for)
 
-from . import bank, iddocs, policy
+from . import bank, evidence_store, iddocs, policy
 from .db import get_db, transaction
 from .proctoring import CHEATING_RULES, CLIENT_EVENTS, SUSTAIN_NOTE, finalize_attempt, record_event
 from .security import client_ip, hash_code, limiter, normalize_code, now, sha256_hex
@@ -559,12 +559,8 @@ def api_snapshot():
     if kind in ("id_card", "reference") and db.execute(
             "SELECT 1 FROM snapshots WHERE attempt_id=? AND kind=?", (att["id"], kind)).fetchone():
         raise ApiError(409, "Already captured.")
-    folder = os.path.join(current_app.config["EVIDENCE_DIR"], str(att["id"]))
-    os.makedirs(folder, mode=0o700, exist_ok=True)
     name = f"{uuid.uuid4().hex}.jpg"
-    fd = os.open(os.path.join(folder, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as fh:
-        fh.write(data)
+    evidence_store.save(att["id"], name, data)
     db.execute("INSERT INTO snapshots (attempt_id, kind, reason, filename, sha256, created_at) VALUES (?,?,?,?,?,?)",
                (att["id"], kind, reason, name, sha256_hex(data), now()))
     return jsonify({"ok": True})

@@ -12,8 +12,12 @@ from contextlib import contextmanager
 
 from flask import current_app, g
 
+from . import remote_db
+
 
 def connect(path):
+    if remote_db.enabled():
+        return remote_db.Connection()
     conn = sqlite3.connect(path, timeout=15, isolation_level=None,
                            detect_types=0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -53,7 +57,9 @@ def transaction(db=None):
 
 
 def init_db(path):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    remote = remote_db.enabled()
+    if not remote:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     conn = connect(path)
     with open(os.path.join(os.path.dirname(__file__), "schema.sql"), encoding="utf-8") as fh:
         conn.executescript(fh.read())
@@ -91,7 +97,11 @@ def init_db(path):
     if "must_change_pw" not in acols:
         conn.execute("ALTER TABLE admins ADD COLUMN must_change_pw INTEGER NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE admins ADD COLUMN temp_pw_enc TEXT NOT NULL DEFAULT ''")
+    conn.execute("CREATE TABLE IF NOT EXISTS evidence_files (attempt_id INTEGER NOT NULL, filename TEXT NOT NULL,"
+                 " data BLOB NOT NULL, PRIMARY KEY (attempt_id, filename))")
     conn.close()
+    if remote:
+        return
     try:                            # database readable by the app user only
         os.chmod(path, 0o600)
     except OSError:

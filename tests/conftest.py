@@ -15,9 +15,29 @@ CHROME_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 ALL_CHECKS = ("browser", "screens", "fullscreen", "camera", "face", "mic", "screenshare")
 
 
+# Tests that open the SQLite file or evidence folder directly.
+local_only = pytest.mark.skipif(os.environ.get("SECUREEXAM_TEST_REMOTE") == "1",
+                                reason="reads the local database file")
+
+
+@pytest.fixture(scope="session")
+def hrana(tmp_path_factory):
+    """With SECUREEXAM_TEST_REMOTE=1 every test runs against a local stand-in
+    for Turso instead of a SQLite file."""
+    if os.environ.get("SECUREEXAM_TEST_REMOTE") != "1":
+        yield None
+        return
+    from tests.hrana_mock import Server
+    srv = Server(str(tmp_path_factory.mktemp("hrana")))
+    yield srv
+    srv.stop()
+
+
 @pytest.fixture()
-def app(tmp_path):
+def app(tmp_path, hrana, monkeypatch):
     limiter.reset()
+    if hrana:
+        monkeypatch.setenv("TURSO_DATABASE_URL", hrana.url(tmp_path.name))
     app = create_app({
         "TESTING": True, "SECRET_KEY": "test-secret", "REQUIRE_2FA": False,
         "DATABASE": str(tmp_path / "t.sqlite3"),

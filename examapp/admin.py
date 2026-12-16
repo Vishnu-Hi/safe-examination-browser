@@ -16,7 +16,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, r
                    render_template, request, send_file, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import bank, mailer, policy
+from . import bank, evidence_store, mailer, policy, remote_db
 from .db import get_db, transaction
 from .filters import fmt_dt
 from .proctoring import (SEVERITY_LABEL, finalize_attempt, finalize_expired, grade_attempt,
@@ -1418,25 +1418,14 @@ def attempt_review(attempt_id):
 
 
 # --- evidence ---
-def _evidence_path(attempt_id, filename):
-    base = os.path.realpath(current_app.config["EVIDENCE_DIR"])
-    path = os.path.realpath(os.path.join(base, str(int(attempt_id)), filename))
-    if not path.startswith(base + os.sep):
-        abort(404)
-    return path
-
-
 @bp.route("/evidence/<int:snap_id>")
 @login_required()
 def evidence(snap_id):
     s = get_db().execute("SELECT * FROM snapshots WHERE id=?", (snap_id,)).fetchone()
     if s is None:
         abort(404)
-    path = _evidence_path(s["attempt_id"], s["filename"])
-    try:
-        with open(path, "rb") as fh:
-            data = fh.read()
-    except FileNotFoundError:
+    data = evidence_store.load(s["attempt_id"], s["filename"])
+    if data is None:
         abort(404)
     if sha256_hex(data) != s["sha256"]:
         audit("evidence_tamper_detected", f"snapshot:{snap_id}")
@@ -1447,24 +1436,7 @@ def evidence(snap_id):
 
 
 def _delete_evidence_files(attempt_id):
-    d = os.path.join(current_app.config["EVIDENCE_DIR"], str(int(attempt_id)))
-    if not os.path.isdir(d):
-        return
-    for name in os.listdir(d):
-        p = os.path.join(d, name)
-        try:
-            size = os.path.getsize(p)
-            with open(p, "r+b") as fh:            # overwrite before unlinking (best effort on SSDs)
-                fh.write(b"\0" * size)
-                fh.flush()
-                os.fsync(fh.fileno())
-            os.remove(p)
-        except OSError:
-            pass
-    try:
-        os.rmdir(d)
-    except OSError:
-        pass
+    evidence_store.delete_attempt(attempt_id)
 
 
 def purge_old_evidence(days):
@@ -1473,14 +1445,7 @@ def purge_old_evidence(days):
     cutoff = now() - days * 86400
     old = db.execute("SELECT * FROM snapshots WHERE created_at < ?", (cutoff,)).fetchall()
     for s in old:
-        p = _evidence_path(s["attempt_id"], s["filename"])
-        try:
-            size = os.path.getsize(p)
-            with open(p, "r+b") as fh:
-                fh.write(b"\0" * size)
-            os.remove(p)
-        except OSError:
-            pass
+        evidence_store.delete_one(s["attempt_id"], s["filename"])
     db.execute("DELETE FROM snapshots WHERE created_at < ?", (cutoff,))
     return len(old)
 
@@ -1612,6 +1577,8 @@ def maintenance():
             n = purge_old_evidence(days)
             audit("evidence_purged", f"older than {days} days", f"{n} files")
             flash(f"Deleted {n} evidence image(s) older than {days} days.", "success")
+        elif request.form.get("action") == "backup" and remote_db.enabled():
+            flash("This site keeps its data in Turso. Download backups from the Turso dashboard.", "error")
         elif request.form.get("action") == "backup":
             path = make_backup()
             audit("backup_downloaded", os.path.basename(path))
