@@ -1,0 +1,8 @@
+instance/
+tests/
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+start_*.bat

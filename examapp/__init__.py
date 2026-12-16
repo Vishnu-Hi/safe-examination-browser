@@ -22,8 +22,26 @@ def _load_secret(instance_path):
         return fh.read().strip()
 
 
+def _seed_admin(db):
+    """Create the first HR account from environment settings.
+
+    Used on hosts whose disk is wiped on restart, so HR can still sign in with
+    the same password and authenticator code afterwards."""
+    user = os.environ.get("SECUREEXAM_ADMIN_USER")
+    pw = os.environ.get("SECUREEXAM_ADMIN_PASSWORD")
+    if not user or not pw or db.execute("SELECT 1 FROM admins LIMIT 1").fetchone():
+        return
+    from werkzeug.security import generate_password_hash
+    from .security import now
+    db.execute("INSERT INTO admins (username, password_hash, role, totp_secret, created_at) VALUES (?,?, 'admin', ?, ?)",
+               (user, generate_password_hash(pw), os.environ.get("SECUREEXAM_ADMIN_TOTP") or None, now()))
+    db.commit()
+
+
 def create_app(test_config=None):
-    app = Flask(__name__, instance_relative_config=True)
+    # On hosts with a read-only code folder (Vercel) point this at a writable place such as /tmp.
+    app = Flask(__name__, instance_relative_config=True,
+                instance_path=os.environ.get("SECUREEXAM_INSTANCE") or None)
     os.makedirs(app.instance_path, exist_ok=True)
     https = os.environ.get("SECUREEXAM_HTTPS", "0") == "1"
     app.config.update(
@@ -59,6 +77,7 @@ def create_app(test_config=None):
     dbmod.init_db(app.config["DATABASE"])
     app.teardown_appcontext(dbmod.close_db)
     with app.app_context():
+        _seed_admin(dbmod.get_db())
         from .policy import enforce_all
         from . import bank
         enforce_all(dbmod.get_db())
