@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}First-time setup{% endblock %}{% block mainclass %}narrow{% endblock %}
+{% block content %}<div class="card"><h1>Welcome to SecureExam</h1>
+<p class="muted">Create the first HR administrator account. You can add teammates later.</p>
+<form method="post" autocomplete="off"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Username</label><input type="text" name="username" required minlength="3" maxlength="64" autofocus>
+<label>Password</label><input type="password" name="password" required minlength="10" autocomplete="new-password">
+<p class="hint">At least 10 characters with upper- and lower-case letters and a number.</p>
+<label>Confirm password</label><input type="password" name="confirm" required autocomplete="new-password">
+<p class="mt"><button class="btn">Create administrator</button></p></form></div>{% endblock %}

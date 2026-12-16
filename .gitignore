@@ -1,0 +1,14 @@
+# secrets, data and evidence never go to GitHub
+instance/
+*.sqlite3
+*.sqlite3-*
+secret_key
+evidence/
+backups/
+.env
+# Python / tools
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Live · {{ exam.title }}{% endblock %}
+{% block content %}{% include "admin/_examnav.html" %}
+<div class="actions"><h1 class="mb0">Live monitor</h1><span class="spacer"></span><span class="small muted" id="live-updated"></span></div>
+<p class="muted">Everyone taking this exam right now, highest risk first. Updates every 5 seconds: the latest webcam photo and screen capture (about every 30 seconds, and at every incident), where they are in the paper, what they are doing now and their warnings. Click a candidate for the full timeline.</p>
+<div id="live" class="live-grid" data-src="{{ url_for('admin.live_json', exam_id=exam.id) }}"><p class="muted">Loading…</p></div>
+{% endblock %}

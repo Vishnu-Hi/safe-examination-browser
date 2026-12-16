@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}HR sign in{% endblock %}{% block mainclass %}narrow{% endblock %}
+{% block content %}<div class="card"><h1>HR sign in</h1>
+<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Username</label><input type="text" name="username" required autofocus autocomplete="username">
+<label>Password</label><input type="password" name="password" required autocomplete="current-password">
+<p class="mt"><button class="btn">Sign in</button></p></form>
+<p class="small muted">Candidates: go to <a href="{{ url_for('candidate.entry') }}">the exam start page</a>.</p></div>{% endblock %}

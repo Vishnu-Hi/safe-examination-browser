@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Exam submitted{% endblock %}{% block mainclass %}narrow{% endblock %}
+{% block content %}<div class="card"><h1>Thank you, {{ cand.name }}</h1>
+<p>Your answers for "{{ exam.title }}" have been submitted{% if att.submit_reason == 'timeout' %} automatically when the time ran out{% elif att.submit_reason == 'violations' %} automatically because of repeated rule violations{% elif att.submit_reason == 'terminated' %}: the exam was ended by HR{% endif %}.</p>
+{% if show %}<p class="stat">{{ '%g' % att.score }} / {{ '%g' % att.max_score }} ({{ att.score|pct(att.max_score) }})</p>{% endif %}
+<p class="muted">The HR team will contact you about the next steps. You can close this window.</p></div>{% endblock %}

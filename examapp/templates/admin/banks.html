@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Question banks{% endblock %}
+{% block content %}
+<h1>Question banks</h1>
+<p class="muted">Every exam has its own question bank. Candidates invited to an exam get {{ per_candidate }} questions picked at
+random from <b>that exam's</b> bank only. When you create a new exam you upload its questions.</p>
+{% if exams %}<table><tr><th>Exam</th><th>Questions</th><th>Candidates</th><th></th></tr>
+{% for e in exams %}<tr><td><a href="{{ url_for('admin.exam_view', exam_id=e.id) }}">{{ e.title }}</a></td>
+<td>{% if e.n_questions >= per_candidate %}{{ e.n_questions }}{% else %}<span class="pill bad" title="Needs at least {{ per_candidate }}">{{ e.n_questions }} (needs {{ per_candidate }})</span>{% endif %}</td>
+<td>{{ e.n_candidates }}</td>
+<td class="actions"><a class="btn small secondary" href="{{ url_for('admin.questions', exam_id=e.id) }}">Open question bank</a>
+{% if g.admin.role == 'admin' %}<a class="btn small secondary" href="{{ url_for('admin.questions', exam_id=e.id) }}#add">Upload questions</a>{% endif %}</td></tr>{% endfor %}</table>
+{% else %}<div class="card muted">No exams yet. {% if g.admin.role == 'admin' %}<a href="{{ url_for('admin.exam_new') }}">Create an exam</a> and upload its questions.{% endif %}</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Start your exam{% endblock %}{% block mainclass %}narrow{% endblock %}
+{% block content %}<div class="card"><h1>Start your exam</h1>
+<p class="muted">Enter the 10-character access code from your invitation.</p>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+<form method="post" autocomplete="off"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<input type="text" name="code" maxlength="4000" required autofocus autocomplete="off" autocapitalize="characters" spellcheck="false" class="codebox" placeholder="ABCD-EFGH-JK">
+<p class="mt"><button class="btn">Continue</button></p></form>
+<p class="small muted">You will need a laptop or desktop computer with Google Chrome or Microsoft Edge, a webcam, a microphone and a single screen. You will be asked to share your entire screen.</p></div>
+<p class="small muted right"><a href="{{ url_for('admin.login') }}">HR sign in</a></p>{% endblock %}

@@ -1,0 +1,8 @@
+<div class="actions no-print mb0"><a href="{{ url_for('admin.dashboard') }}">Exams</a> ›
+<a href="{{ url_for('admin.exam_view', exam_id=exam.id) }}"><b>{{ exam.title }}</b></a>
+<span class="pill ok" title="Candidates have 48 hours from their email to start">Open</span>
+<span class="spacer"></span>
+<a class="btn small secondary" href="{{ url_for('admin.questions', exam_id=exam.id) }}">Questions</a>
+<a class="btn small secondary" href="{{ url_for('admin.candidates', exam_id=exam.id) }}">Candidates</a>
+<a class="btn small secondary" href="{{ url_for('admin.live', exam_id=exam.id) }}">Live monitor</a>
+<a class="btn small secondary" href="{{ url_for('admin.results', exam_id=exam.id) }}">Results</a></div>

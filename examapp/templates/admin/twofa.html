@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Two-factor authentication{% endblock %}{% block mainclass %}narrow{% endblock %}
+{% block content %}<div class="card"><h1>Turn on two-factor authentication</h1>
+{% if enabled %}<div class="flash info">2FA is already on. Confirming a new code below replaces your old authenticator entry.</div>{% endif %}
+<ol>
+<li>Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or Authy).</li>
+<li>In the app choose <b>Add account → Enter a setup key</b>, type any name (e.g. SecureExam) and this key:<br>
+<span class="codebox">{{ secret }}</span><br><span class="small muted">Time-based, 6 digits.</span></li>
+<li>Type the 6-digit code the app shows:</li></ol>
+<form method="post" autocomplete="off"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<input type="text" name="code" inputmode="numeric" maxlength="7" required autofocus autocomplete="one-time-code">
+<p class="mt"><button class="btn">Turn on 2FA</button></p></form>
+<details class="small"><summary>Setup link for password managers</summary><p class="codebox small">{{ uri }}</p></details></div>{% endblock %}

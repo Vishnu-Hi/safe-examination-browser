@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block title %}SecureExam{% endblock %} · SecureExam</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="icon" href="data:,">
+{% block head %}{% endblock %}
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+{% block topbar %}
+{% if g.admin %}
+<nav class="topbar">
+  <a class="brand" href="{{ url_for('admin.dashboard') }}">SecureExam HR</a>
+  <a href="{{ url_for('admin.dashboard') }}">Exams</a>
+  {% if g.admin.role == 'admin' %}
+  <a href="{{ url_for('admin.users') }}">Team</a>
+  <a href="{{ url_for('admin.audit_log') }}">Audit log</a>
+  <a href="{{ url_for('admin.email_settings') }}">Email settings</a>
+  <a href="{{ url_for('admin.maintenance') }}">Backup &amp; retention</a>
+  {% endif %}
+  <span class="spacer"></span>
+  <a href="{{ url_for('admin.change_password') }}">{{ g.admin.username }} ({{ g.admin.role }})</a>
+  <form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button>Sign out</button></form>
+</nav>
+{% endif %}
+{% endblock %}
+<main class="{% block mainclass %}wrap{% endblock %}">
+{% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}<div class="toasts" aria-live="polite">{% set seen = [] %}{% for cat, m in msgs %}{% if m not in seen %}{% set _ = seen.append(m) %}<div class="toast {{ cat }}" role="status"><span>{{ m }}</span><button type="button" class="toast-close" aria-label="Close">&times;</button></div>{% endif %}{% endfor %}</div>{% endif %}{% endwith %}
+{% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='admin.js') }}" nonce="{{ csp_nonce() }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

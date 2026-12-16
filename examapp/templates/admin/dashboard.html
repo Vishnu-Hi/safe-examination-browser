@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}Exams{% endblock %}
+{% block content %}
+<div class="actions"><h1 class="mb0">Exams</h1><span class="spacer"></span>
+{% if g.admin.role == 'admin' %}<a class="btn" href="{{ url_for('admin.exam_new') }}">+ New exam</a>{% endif %}</div>
+<p class="muted">Candidates start every exam at <a href="{{ url_for('candidate.entry') }}">{{ url_for('candidate.entry', _external=True) }}</a> with their personal access code.</p>
+{% if not exams %}<div class="card"><h2>No exams yet</h2><p>Three steps: <b>1.</b> create an exam, <b>2.</b> add questions, <b>3.</b> add candidates and send them their codes.</p></div>
+{% else %}
+<table><tr><th>Exam</th><th>Status</th><th>Questions</th><th>Candidates</th><th>In progress</th><th>Finished</th><th>High risk</th><th></th></tr>
+{% for e in exams %}<tr>
+<td><a href="{{ url_for('admin.exam_view', exam_id=e.id) }}"><b>{{ e.title }}</b></a><div class="small muted">{{ e.duration_minutes }} min · pass {{ '%g' % e.pass_percent }}%</div></td>
+<td><span class="pill ok" title="Candidates have 48 hours from their email to start">Open</span></td>
+<td>{{ e.n_questions }}</td><td>{{ e.n_candidates }}</td>
+<td>{% if e.n_live %}<a href="{{ url_for('admin.live', exam_id=e.id) }}"><span class="pill info">{{ e.n_live }} live</span></a>{% else %}0{% endif %}</td>
+<td>{{ e.n_done }}</td><td>{% if e.n_high_risk %}<span class="pill high">{{ e.n_high_risk }}</span>{% else %}0{% endif %}</td>
+<td class="nowrap"><a class="btn small secondary" href="{{ url_for('admin.results', exam_id=e.id) }}">Results</a></td></tr>{% endfor %}</table>
+{% endif %}
+{% endblock %}
